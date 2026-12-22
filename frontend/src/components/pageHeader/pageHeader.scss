@@ -1,0 +1,16 @@
+@use '../../scss/variables' as vars;
+
+div.pageHeader {
+
+  > h1, > p {
+    @extend %tight;
+  }
+
+  > h1 {
+    margin-left: vars.$space-4;
+  }
+
+  > p {
+    margin-left: vars.$space-8;
+  }
+}

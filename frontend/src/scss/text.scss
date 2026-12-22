@@ -1,0 +1,45 @@
+@use 'variables' as vars;
+
+h1 {
+  font-family: vars.$font-display;
+  font-weight: vars.$weight-bold;
+  font-size: vars.$text-xl;
+  color: vars.$text-accent;
+}
+
+h2 {
+  font-family: vars.$font-display;
+  font-weight: vars.$weight-medium;
+  font-size: vars.$text-lg;
+  color: vars.$text-secondary;
+}
+
+p, span, li {
+  font-family: vars.$font-body;
+  font-weight: vars.$weight-regular;
+  font-size: vars.$text-base;
+  color: vars.$text-primary;
+}
+
+h1, h2, p {
+  margin-left: auto;
+  margin-right: auto;
+  display: block;
+
+  &.alignLeft {
+    margin-left: vars.$space-3;
+    margin-right: auto;
+  }
+
+  &.alignRight {
+    margin-right: vars.$space-3;
+    margin-left: auto;
+  }
+}
+
+button {
+  font-family: vars.$font-mono;
+  font-weight: vars.$weight-regular;
+  font-size: vars.$text-base;
+  color: vars.$text-accent;
+}

@@ -1,0 +1,33 @@
+@use 'variables' as vars;
+
+body {
+  background-color: vars.$bg-page;
+  padding: vars.$space-4;
+}
+
+button {
+  @extend %tight;
+  width: fit-content;
+  padding: 0 vars.$space-1;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+hr {
+  height: 2px;
+  width: 88%;
+  display: block;
+
+  margin: vars.$space-4 auto;
+
+  background-color: vars.$gold-700;
+  border: none;
+  border-radius: 0;
+
+  &.onGold {
+    background-color: vars.$bg-raised;
+  }
+}
