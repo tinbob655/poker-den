@@ -1,6 +1,9 @@
 package main
 
-import "backend/stubs"
+import (
+	"backend/stubs"
+	"math/rand"
+)
 
 type Engine struct {
 	state      stubs.GameState
@@ -19,7 +22,18 @@ func buildEngine() *Engine {
 		Draw:            [5]stubs.OpCard{},
 	}
 
-	//TODO: BUILD THE DECK
+	//build the deck
+	for _, suit := range stubs.Suits {
+		for rank := stubs.TWO; rank <= stubs.ACE; rank++ {
+			state.Deck = append(state.Deck, stubs.Card{
+				Rank: rank,
+				Suit: suit,
+			})
+		}
+	}
+	rand.Shuffle(len(state.Deck), func(i, j int) {
+		state.Deck[i], state.Deck[j] = state.Deck[j], state.Deck[i]
+	})
 
 	//make an engine & return
 	engine := &Engine{

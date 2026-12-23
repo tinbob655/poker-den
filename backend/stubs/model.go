@@ -27,6 +27,13 @@ const (
 	CLUBS    Suit = "CLUBS"
 )
 
+var Suits = []Suit{
+	DIAMONDS,
+	HEARTS,
+	SPADES,
+	CLUBS,
+}
+
 type Card struct {
 	Rank Rank `json:"rank"`
 	Suit Suit `json:"suit"`
