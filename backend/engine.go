@@ -48,7 +48,7 @@ func (e *Engine) gameLoop() {
 }
 
 func (e *Engine) isValidTurn(turn stubs.Turn) bool {
-	currentPlayer := e.state.Players.Data[e.state.TurnIndex]
+	currentPlayer := e.state.Players[e.state.TurnIndex]
 
 	switch turn.MoveType {
 
@@ -100,8 +100,8 @@ func (e *Engine) isValidTurn(turn stubs.Turn) bool {
 }
 
 func (e *Engine) isPotResolved() bool {
-	bet := e.state.Players.Data[0].Bet
-	for _, p := range e.state.Players.Data {
+	bet := e.state.Players[0].Bet
+	for _, p := range e.state.Players {
 		if p.Bet != bet {
 			return false
 		}
