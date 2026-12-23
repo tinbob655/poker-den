@@ -1,13 +1,16 @@
 package main
 
 import (
+	"backend/DTO"
+	"backend/stubs"
+	"encoding/json"
 	"fmt"
 	"net/http"
 
 	"github.com/rs/cors"
 )
 
-var start = make(chan struct{})
+var start = make(chan []stubs.Player)
 
 func main() {
 
@@ -37,8 +40,24 @@ func main() {
 }
 
 func startGame(res http.ResponseWriter, req *http.Request) {
+
+	//retrieve the player data the user sent
+	var body DTO.StartGameRequest
+	err := json.NewDecoder(req.Body).Decode(&body)
+	if err != nil {
+		fmt.Println(err.Error())
+		http.Error(res, "Invalid start game request", http.StatusBadRequest)
+		return
+	}
+	if body.Players == nil || len(body.Players) <= 1 {
+		fmt.Println("User tried to start game with invalid players")
+		http.Error(res, "Invalid player count", http.StatusBadRequest)
+		return
+	}
+
+	//send the start signal
 	select {
-	case start <- struct{}{}:
+	case start <- body.Players:
 		res.WriteHeader(http.StatusNoContent)
 	default:
 		http.Error(res, "Not ready to start", http.StatusConflict)

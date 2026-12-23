@@ -11,11 +11,11 @@ type Engine struct {
 	botEngine bot.Bot
 }
 
-func buildEngine() *Engine {
+func buildEngine(initialPlayers []stubs.Player) *Engine {
 
 	//create default game state
 	state := stubs.GameState{
-		Players:         stubs.CircularArray[stubs.Player]{},
+		Players:         stubs.CircularArray[stubs.Player](initialPlayers),
 		TurnIndex:       0,
 		BigBlindIndex:   0,
 		SmallBlindIndex: 0,
