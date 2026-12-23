@@ -6,8 +6,7 @@ import (
 )
 
 type Engine struct {
-	state      stubs.GameState
-	humanTurns chan stubs.Turn
+	state stubs.GameState
 }
 
 func buildEngine() *Engine {
@@ -35,16 +34,17 @@ func buildEngine() *Engine {
 		state.Deck[i], state.Deck[j] = state.Deck[j], state.Deck[i]
 	})
 
-	//make an engine & return
-	engine := &Engine{
-		state:      state,
-		humanTurns: make(chan stubs.Turn),
-	}
-	return engine
+	return &Engine{state: state}
 }
 
-func (e *Engine) gameLoop() {
+func (e *Engine) botTurn() stubs.Turn {
 	//TODO: IMPLEMENT ME
+	return stubs.Turn{MoveType: stubs.FOLD}
+}
+
+func (e *Engine) advance(turn stubs.Turn) {
+	//TODO: IMPLEMENT ME
+	e.state.TurnIndex = (e.state.TurnIndex + 1) % len(e.state.Players)
 }
 
 func (e *Engine) isValidTurn(turn stubs.Turn) bool {
@@ -82,7 +82,7 @@ func (e *Engine) isValidTurn(turn stubs.Turn) bool {
 		if currentPlayer.Folded {
 			return false
 		}
-		if turn.MoveData.RaiseAmount <= 0 {
+		if turn.MoveData == nil || turn.MoveData.RaiseAmount <= 0 {
 			return false
 		}
 		if turn.MoveData.RaiseAmount > float64(currentPlayer.Bank) {

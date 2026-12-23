@@ -1,16 +1,18 @@
-import {useState, useEffect} from 'react';
+import {useState, useEffect, useRef} from 'react';
 import type GameState from "../types/state";
 import type {Turn} from "../types/turn";
+import type {StartGameRequest} from "../DTO/startGame";
 import api from "../axios.ts";
-import type {AxiosResponse} from "axios";
 import parseAxiosError from "../functions/parseAxiosError.ts";
 
 interface UseGameExports {
     state: GameState;
+    started: boolean;
     loading: boolean;
     error: string | null;
 
-    makeTurn(turn: Turn): Promise<void>;
+    startGame(request: StartGameRequest): Promise<void>;
+    makeTurn(turn: Turn): void;
 }
 
 const defaultState: GameState = {
@@ -25,24 +27,60 @@ const defaultState: GameState = {
 export default function useGame(): UseGameExports {
 
     const [state, setState] = useState<GameState>(defaultState);
+    const [started, setStarted] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
+    const socketRef = useRef<WebSocket | null>(null);
+    const waiting = useRef(false);
 
     useEffect(() => {
-        api.get("/state")
-            .then((res: AxiosResponse<GameState>) => setState(res.data))
-            .catch(err => setError(parseAxiosError(err).message))
-            .finally(() => setLoading(false));
+
+        const url = `${import.meta.env.VITE_API_BASE_URL.replace(/^http/, 'ws')}/ws`;
+        const socket = new WebSocket(url);
+        socketRef.current = socket;
+
+        socket.onopen = () => setLoading(false);
+        socket.onmessage = (event) => {
+            const msg = JSON.parse(event.data) as GameState | { error: string };
+            waiting.current = false;
+            if ('error' in msg) {
+                setError(msg.error);
+            }
+            else {
+                setState(msg);
+                setStarted(true);
+                setError(null);
+            }
+            setLoading(false);
+        };
+        socket.onclose = () => {
+            setError("Connection lost. Refresh the page.");
+            setLoading(true);
+        };
+
+        return () => {
+            socket.onopen = socket.onmessage = socket.onclose = null;
+            socket.close();
+        };
     }, []);
 
-    async function makeTurn(turn: Turn): Promise<void> {
-        await api.post("/move", turn);
+    async function startGame(): Promise<void> {
+        setLoading(true);
+        try {
+            await api.post("/start");
+        }
+        catch (err) {
+            setError(parseAxiosError(err).message);
+            setLoading(false);
+        }
     }
 
-    return {
-        state,
-        loading,
-        error,
-        makeTurn,
+    function makeTurn(turn: Turn): void {
+        const socket = socketRef.current;
+        if (socket?.readyState !== WebSocket.OPEN || waiting.current || state.turnIndex !== 0) return;
+        waiting.current = true;
+        socket.send(JSON.stringify(turn));
     }
+
+    return {state, started, loading, error, startGame, makeTurn};
 }
