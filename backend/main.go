@@ -30,4 +30,9 @@ func main() {
 
 	//route requests to different functions
 	//mux.HandleFunc("Get /api/example", functionName)
+	mux.HandleFunc("GET /api/state", getState)
+}
+
+func getState(res http.ResponseWriter, req *http.Request) {
+
 }
