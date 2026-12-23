@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/coder/websocket"
@@ -58,7 +57,7 @@ func readSocket(ctx context.Context, cancel context.CancelFunc, conn *websocket.
 
 func (e *Engine) play(ctx context.Context, conn *websocket.Conn, messages <-chan []byte) error {
 	for {
-		if err := wsjson.Write(ctx, conn, e.playerView()); err != nil {
+		if err := wsjson.Write(ctx, conn, e.state.RefineViewToPlayer(&e.state.Players[0])); err != nil {
 			return err
 		}
 
@@ -76,7 +75,7 @@ func (e *Engine) play(ctx context.Context, conn *websocket.Conn, messages <-chan
 			time.Sleep(800 * time.Millisecond)
 			turn = e.botTurn()
 		}
-		e.advance(turn)
+		e.state.Advance(turn)
 	}
 }
 
@@ -97,14 +96,4 @@ func (e *Engine) readHumanTurn(ctx context.Context, conn *websocket.Conn, messag
 			return stubs.Turn{}, err
 		}
 	}
-}
-
-func (e *Engine) playerView() stubs.GameState {
-	view := e.state
-	view.Deck = []stubs.Card{}
-	view.Players = slices.Clone(e.state.Players)
-	for i := 1; i < len(view.Players); i++ {
-		view.Players[i].Hand = [2]stubs.Card{}
-	}
-	return view
 }

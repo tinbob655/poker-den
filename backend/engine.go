@@ -1,12 +1,14 @@
 package main
 
 import (
+	"backend/bot"
 	"backend/stubs"
 	"math/rand"
 )
 
 type Engine struct {
-	state stubs.GameState
+	state     stubs.GameState
+	botEngine bot.Bot
 }
 
 func buildEngine() *Engine {
@@ -34,17 +36,16 @@ func buildEngine() *Engine {
 		state.Deck[i], state.Deck[j] = state.Deck[j], state.Deck[i]
 	})
 
-	return &Engine{state: state}
+	return &Engine{
+		state:     state,
+		botEngine: &bot.MonteCarloBot{},
+	}
 }
 
 func (e *Engine) botTurn() stubs.Turn {
-	//TODO: IMPLEMENT ME
-	return stubs.Turn{MoveType: stubs.FOLD}
-}
-
-func (e *Engine) advance(turn stubs.Turn) {
-	//TODO: IMPLEMENT ME
-	e.state.TurnIndex = (e.state.TurnIndex + 1) % len(e.state.Players)
+	currentPlayer := &e.state.Players[e.state.TurnIndex]
+	refinedState := e.state.RefineViewToPlayer(currentPlayer)
+	return e.botEngine.Turn(refinedState)
 }
 
 func (e *Engine) isValidTurn(turn stubs.Turn) bool {
