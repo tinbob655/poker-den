@@ -3,16 +3,41 @@
 .homePage {
   .error { color: vars.$danger; text-align: center; }
 
-  .dock {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+  // table takes the flexible column, your hand gets a fixed narrow one
+  .gameArea {
+    display: grid;
+    grid-template-columns: minmax(0, 64rem) 15rem;
+    justify-content: center;
     align-items: center;
     gap: vars.$space-6;
-    width: min(100%, 64rem);
-    margin: 0 auto;
-    padding-top: vars.$space-5;
-    border-top: 1px solid vars.$border-subtle;
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: vars.$space-5;
+    padding: vars.$space-5 vars.$space-4;
+    background: vars.$bg-surface;
+    border: 1px solid vars.$border-subtle;
+    border-radius: vars.$radius-lg;
+
+    // three buttons side by side won't fit in a narrow column
+    .actionBar .buttons { grid-template-columns: 1fr; }
+  }
+
+  // small screens: go back to table on top, hand underneath
+  @media (max-width: 60rem) {
+    .gameArea { grid-template-columns: minmax(0, 1fr); }
+
+    .sidebar {
+      flex-flow: row wrap;
+      justify-content: center;
+
+      .actionBar .buttons { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .handOverview { flex-direction: row; }
   }
 
   .lobby {

@@ -2,8 +2,10 @@
 
 .handOverview {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: vars.$space-6;
+  gap: vars.$space-5;
+  text-align: center;
   --card-w: 5rem;
 
   .fan {
@@ -12,16 +14,23 @@
     > :last-child { rotate: 7deg; margin-left: -1rem; translate: 0 0.3rem; }
   }
 
-  h2 { margin: 0 0 vars.$space-2; }
+  h2 { margin: 0 0 vars.$space-4; }
 
   dl {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: vars.$space-1 vars.$space-4;
+    display: flex;
+    flex-direction: column;
     margin: 0;
     font-family: vars.$font-body;
   }
 
-  dt { color: vars.$text-muted; }
-  dd { margin: 0; color: vars.$gold-300; font-variant-numeric: tabular-nums; }
+  dt { color: vars.$text-muted; font-size: vars.$text-sm; }
+
+  dd {
+    margin: 0 0 vars.$space-3;
+    color: vars.$gold-300;
+    font-size: vars.$text-xl;
+    font-variant-numeric: tabular-nums;
+
+    &:last-child { margin-bottom: 0; }
+  }
 }

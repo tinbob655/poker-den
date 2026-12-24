@@ -79,7 +79,7 @@ div#table {
       box-shadow: vars.$shadow-md;
     }
 
-    .name { font-weight: vars.$weight-bold; }
+    .name { font-weight: vars.$weight-bold; color: vars.$text-primary }
     .bank { color: vars.$gold-300; font-variant-numeric: tabular-nums; }
     .status { color: vars.$text-secondary; }
 

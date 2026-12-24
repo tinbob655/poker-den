@@ -46,9 +46,9 @@ export default function HomePage(): React.ReactElement {
             {error && !PREVIEW && <p className="error" role="alert">{error}</p>}
 
             {inGame && me ? (
-                <React.Fragment>
+                <div className="gameArea">
                     <Table state={view}/>
-                    <div className="dock">
+                    <aside className="sidebar">
                         <HandOverview player={me} handName={handDescription}/>
                         <ActionBar owed={previous.bet - me.bet}
                                    bank={me.bank}
@@ -57,8 +57,8 @@ export default function HomePage(): React.ReactElement {
                                    onCheck={handleCheck}
                                    onMatch={handleMatch}
                                    onRaise={handleRaise}/>
-                    </div>
-                </React.Fragment>
+                    </aside>
+                </div>
             ) : (
                 <div className="lobby">
                     <h2>Pull up a chair</h2>

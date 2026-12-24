@@ -92,7 +92,7 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 
 func (s *GameState) DescribeHumanHand() string {
 	//TODO: IMPLEMENT ME
-	return "Human hand"
+	return "Your hand"
 }
 
 func (s *GameState) IsPotResolved() bool {
