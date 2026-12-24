@@ -11,7 +11,7 @@ import './homePage.scss';
 const PREVIEW = false;
 
 export default function HomePage(): React.ReactElement {
-    const {state, started, loading, error, startGame, makeTurn} = useGame();
+    const {state, handDescription, started, loading, error, startGame, makeTurn} = useGame();
     const [opponents, setOpponents] = useState<number>(3);
 
     const view = PREVIEW ? previewState : state;
@@ -20,7 +20,7 @@ export default function HomePage(): React.ReactElement {
     const previous = view.players[view.players.length - 1];
 
     function handleStart(opponents: number): void {
-        void startGame({players: opponents})
+        startGame(opponents + 1);
     }
 
     function handleFold(): void {
@@ -49,7 +49,7 @@ export default function HomePage(): React.ReactElement {
                 <React.Fragment>
                     <Table state={view}/>
                     <div className="dock">
-                        <HandOverview player={me} draw={view.draw}/>
+                        <HandOverview player={me} handName={handDescription}/>
                         <ActionBar owed={previous.bet - me.bet}
                                    bank={me.bank}
                                    canAct={view.turnIndex === 0 && !me.folded && (PREVIEW || !loading)}

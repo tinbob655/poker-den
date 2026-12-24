@@ -5,11 +5,14 @@ import (
 	"backend/stubs"
 	"math/rand"
 	"slices"
+	"time"
 )
 
 type Engine struct {
-	state     stubs.GameState
-	botEngine bot.Bot
+	state        stubs.GameState
+	stateUpdates chan stubs.GameState
+	humanTurns   chan stubs.Turn
+	botEngine    bot.Bot
 }
 
 func buildEngine(initialPlayerCount int) *Engine {
@@ -59,8 +62,30 @@ func buildEngine(initialPlayerCount int) *Engine {
 	})
 
 	return &Engine{
-		state:     state,
-		botEngine: &bot.MonteCarloBot{},
+		state:        state,
+		stateUpdates: make(chan stubs.GameState),
+		humanTurns:   make(chan stubs.Turn),
+		botEngine:    &bot.MonteCarloBot{},
+	}
+}
+
+func (e *Engine) play() {
+
+	//game loop
+	for {
+		var turn stubs.Turn
+		if e.state.TurnIndex.Get() == 0 {
+
+			//human plays
+			//wait to receive human move
+			turn = <-e.humanTurns
+		} else {
+
+			//bots play
+			time.Sleep(800 * time.Millisecond)
+			turn = e.botTurn()
+		}
+		e.state = e.state.Advance(turn)
 	}
 }
 

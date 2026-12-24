@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
-	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -22,79 +22,103 @@ func serveGame(res http.ResponseWriter, req *http.Request) {
 	}
 	defer conn.CloseNow()
 
-	ctx, cancel := context.WithCancel(req.Context())
-	defer cancel()
+	ctx := req.Context()
 
-	messages := make(chan []byte)
-	go readSocket(ctx, cancel, conn, messages)
-
-	//wait until frontend sends start signal
-	var initialPlayerCount int
-	select {
-	case initialPlayerCount = <-start:
-	case <-ctx.Done():
+	//wait for the start signal
+	players, err := readStart(ctx, conn)
+	if err != nil {
+		fmt.Println("Connection closed before start: ", err.Error())
 		return
 	}
 
-	if err := buildEngine(initialPlayerCount).play(ctx, conn, messages); err != nil {
+	if err := buildEngine(players).listen(ctx, conn); err != nil {
 		fmt.Println("Game ended: ", err.Error())
 	}
 }
 
-func readSocket(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, messages chan<- []byte) {
-	defer cancel()
+// reads incoming messages down the socket forever
+func readMessage(ctx context.Context, conn *websocket.Conn) (stubs.ClientMessage, error) {
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
-			return
+			return stubs.ClientMessage{}, err
 		}
-		select {
-		case messages <- data:
-		case <-ctx.Done():
-			return
+
+		var msg stubs.ClientMessage
+		if err := json.Unmarshal(data, &msg); err == nil {
+			return msg, nil
+		}
+		if err := writeError(ctx, conn, "Invalid message"); err != nil {
+			return stubs.ClientMessage{}, err
 		}
 	}
 }
 
-func (e *Engine) play(ctx context.Context, conn *websocket.Conn, messages <-chan []byte) error {
+// sends an error down the socket
+func writeError(ctx context.Context, conn *websocket.Conn, message string) error {
+	return wsjson.Write(ctx, conn, stubs.ErrorMessage{Type: stubs.ERROR, Error: message})
+}
+
+// handles receipt of the start signal
+func readStart(ctx context.Context, conn *websocket.Conn) (int, error) {
 	for {
-		if err := wsjson.Write(ctx, conn, e.state.RefineViewToPlayer(&e.state.Players[0])); err != nil {
+		msg, err := readMessage(ctx, conn)
+		if err != nil {
+			return 0, err
+		}
+
+		//there are only enough bot names for 10 players max
+		if msg.Type == stubs.START && msg.Players >= 2 && msg.Players <= 10 {
+			return msg.Players, nil
+		}
+		if err := writeError(ctx, conn, "Invalid start game request"); err != nil {
+			return 0, err
+		}
+	}
+}
+
+// sends a state down the socket
+func writeState(ctx context.Context, conn *websocket.Conn, newState stubs.GameState) error {
+	return wsjson.Write(ctx, conn, stubs.StateMessage{
+		Type:            stubs.STATE,
+		State:           newState.RefineViewToPlayer(&newState.Players[0]),
+		HandDescription: newState.DescribeHumanHand(),
+	})
+}
+
+func (e *Engine) listen(ctx context.Context, conn *websocket.Conn) error {
+	for {
+		newState := <-e.stateUpdates //sit and wait until the engine sends us a move, then send it to the frontend
+		if err := writeState(ctx, conn, newState); err != nil {
 			return err
 		}
-
-		var turn stubs.Turn
-		if e.state.TurnIndex.Get() == 0 {
-
-			//human plays
-			var err error
-			if turn, err = e.readHumanTurn(ctx, conn, messages); err != nil {
-				return err
-			}
-		} else {
-
-			//bots play
-			time.Sleep(800 * time.Millisecond)
-			turn = e.botTurn()
-		}
-		e.state.Advance(turn)
 	}
 }
 
-func (e *Engine) readHumanTurn(ctx context.Context, conn *websocket.Conn, messages <-chan []byte) (stubs.Turn, error) {
+// reads human turns and sends them to the engine forever
+func (e *Engine) readHumanTurn(ctx context.Context, conn *websocket.Conn) {
 	for {
-		var data []byte
-		select {
-		case data = <-messages:
-		case <-ctx.Done():
-			return stubs.Turn{}, ctx.Err()
+		msg, err := readMessage(ctx, conn)
+		if err != nil {
+			fmt.Println(err.Error())
+			err := writeError(ctx, conn, "Invalid request")
+			if err != nil {
+				log.Fatal("WebSocket connection degraded")
+				return
+			}
 		}
 
-		var turn stubs.Turn
-		if json.Unmarshal(data, &turn) == nil && e.isValidTurn(turn) {
-			return turn, nil
-		}
-		if err := wsjson.Write(ctx, conn, stubs.ErrorResponse{Error: "Invalid move"}); err != nil {
-			return stubs.Turn{}, err
+		if msg.Type == stubs.TURN && msg.Turn != nil {
+
+			if !e.isValidTurn(*msg.Turn) {
+				err := writeError(ctx, conn, "Invalid move")
+				if err != nil {
+					log.Fatal("Web socket connection degraded")
+					return
+				}
+			} else {
+				e.humanTurns <- *msg.Turn
+			}
 		}
 	}
 }

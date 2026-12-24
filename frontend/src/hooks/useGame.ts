@@ -1,20 +1,17 @@
 import {useState, useEffect, useRef} from 'react';
 import type GameState from "../types/state";
 import type {Turn} from "../types/turn";
-import type {StartGameRequest} from "../DTO/startGame";
-import api from "../axios.ts";
-import parseAxiosError from "../functions/parseAxiosError.ts";
-import type {AxiosResponse} from "axios";
+import type {ClientMessage, ServerMessage} from "../types/messages";
 
 interface UseGameExports {
     state: GameState;
+    handDescription: string;
     started: boolean;
     loading: boolean;
     error: string | null;
 
-    startGame(request: StartGameRequest): Promise<void>;
+    startGame(players: number): void;
     makeTurn(turn: Turn): void;
-    describeHand(): Promise<string>;
 }
 
 const defaultState: GameState = {
@@ -29,6 +26,7 @@ const defaultState: GameState = {
 export default function useGame(): UseGameExports {
 
     const [state, setState] = useState<GameState>(defaultState);
+    const [handDescription, setHandDescription] = useState<string>('');
     const [started, setStarted] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -42,16 +40,22 @@ export default function useGame(): UseGameExports {
         socketRef.current = socket;
 
         socket.onopen = () => setLoading(false);
+
+        //handles all messages coming from the server
         socket.onmessage = (event) => {
-            const msg = JSON.parse(event.data) as GameState | { error: string };
+            const msg = JSON.parse(event.data) as ServerMessage;
             waiting.current = false;
-            if ('error' in msg) {
-                setError(msg.error);
-            }
-            else {
-                setState(msg);
-                setStarted(true);
-                setError(null);
+
+            switch (msg.type) {
+                case 'STATE':
+                    setState(msg.state);
+                    setHandDescription(msg.handDescription);
+                    setStarted(true);
+                    setError(null);
+                    break;
+                case 'ERROR':
+                    setError(msg.error);
+                    break;
             }
             setLoading(false);
         };
@@ -66,28 +70,22 @@ export default function useGame(): UseGameExports {
         };
     }, []);
 
-    async function startGame(request: StartGameRequest): Promise<void> {
+    function send(message: ClientMessage): void {
+        const socket = socketRef.current;
+        if (socket?.readyState !== WebSocket.OPEN) throw new Error("Socket was not open to send message: " + message.type)
+        socket.send(JSON.stringify(message));
+    }
+
+    function startGame(players: number): void {
+        send({type: 'START', players});
         setLoading(true);
-        try {
-            await api.post("/start", request);
-        }
-        catch (err) {
-            setError(parseAxiosError(err).message);
-            setLoading(false);
-        }
     }
 
     function makeTurn(turn: Turn): void {
-        const socket = socketRef.current;
-        if (socket?.readyState !== WebSocket.OPEN || waiting.current || state.turnIndex !== 0) return;
+        if (waiting.current || state.turnIndex !== 0) return;
+        send({type: 'TURN', turn});
         waiting.current = true;
-        socket.send(JSON.stringify(turn));
     }
 
-    async function describeHand(): Promise<string> {
-        const res: AxiosResponse<string> = await api.get("/describeHand");
-        return res.data;
-    }
-
-    return {state, started, loading, error, startGame, makeTurn, describeHand};
+    return {state, handDescription, started, loading, error, startGame, makeTurn};
 }
