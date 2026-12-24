@@ -12,8 +12,8 @@ type GameState struct {
 	BigBlindIndex   CircularIndex `json:"bigBlindIndex"`
 	SmallBlindIndex CircularIndex `json:"smallBlindIndex"`
 
-	Deck []Card    `json:"deck"`
-	Draw [5]OpCard `json:"draw"`
+	Deck Stack[Card] `json:"deck"`
+	Draw [5]OpCard   `json:"draw"`
 }
 
 type Player struct {

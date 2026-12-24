@@ -29,9 +29,22 @@ func buildEngine(initialPlayerCount int) *Engine {
 		TurnIndex:       stubs.CircularIndex{},
 		BigBlindIndex:   stubs.NewCircularIndex(initialPlayerCount),
 		SmallBlindIndex: stubs.NewCircularIndex(initialPlayerCount),
-		Deck:            []stubs.Card{},
+		Deck:            stubs.Stack[stubs.Card]{},
 		Draw:            [5]stubs.OpCard{},
 	}
+
+	//build the deck
+	for _, suit := range stubs.Suits {
+		for rank := stubs.TWO; rank <= stubs.ACE; rank++ {
+			state.Deck.Push(stubs.Card{
+				Rank: rank,
+				Suit: suit,
+			})
+		}
+	}
+	rand.Shuffle(len(state.Deck), func(i, j int) {
+		state.Deck[i], state.Deck[j] = state.Deck[j], state.Deck[i]
+	})
 
 	//add players
 	names := []string{"Clive", "Adam", "Dave", "Pete", "John", "Eddie", "Arthur", "Steve", "Joe"}
@@ -46,26 +59,13 @@ func buildEngine(initialPlayerCount int) *Engine {
 		}
 		player := stubs.Player{
 			Name:   name,
-			Hand:   [2]stubs.Card{},
+			Hand:   [2]stubs.Card{state.Deck.Pop(), state.Deck.Pop()},
 			Bank:   1000,
 			Bet:    0,
 			Folded: false,
 		}
 		state.Players = append(state.Players, player)
 	}
-
-	//build the deck
-	for _, suit := range stubs.Suits {
-		for rank := stubs.TWO; rank <= stubs.ACE; rank++ {
-			state.Deck = append(state.Deck, stubs.Card{
-				Rank: rank,
-				Suit: suit,
-			})
-		}
-	}
-	rand.Shuffle(len(state.Deck), func(i, j int) {
-		state.Deck[i], state.Deck[j] = state.Deck[j], state.Deck[i]
-	})
 
 	return &Engine{
 		state:      state,
