@@ -26,7 +26,7 @@ func buildEngine(initialPlayerCount int) *Engine {
 	//create default game state
 	state := stubs.GameState{
 		Players:         []stubs.Player{},
-		TurnIndex:       stubs.CircularIndex{},
+		TurnIndex:       stubs.NewCircularIndex(initialPlayerCount),
 		BigBlindIndex:   stubs.NewCircularIndex(initialPlayerCount),
 		SmallBlindIndex: stubs.NewCircularIndex(initialPlayerCount),
 		Deck:            stubs.Stack[stubs.Card]{},
