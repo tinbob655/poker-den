@@ -91,7 +91,7 @@ func (e *Engine) isValidTurn(turn stubs.Turn) bool {
 			return false
 		}
 		matchMoney := e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
-		if matchMoney < turn.MoveData.RaiseAmount {
+		if matchMoney > turn.MoveData.RaiseAmount {
 			return false
 		}
 		return true

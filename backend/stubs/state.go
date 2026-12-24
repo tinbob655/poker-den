@@ -77,7 +77,7 @@ func (s *GameState) CalculateWinner() *Player {
 }
 
 func (s *GameState) RefineViewToPlayer(player *Player) GameState {
-	view := s
+	view := *s
 	view.Deck = []Card{}
 	view.Players = slices.Clone(s.Players)
 
@@ -87,5 +87,5 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 			view.Players[i].Hand = [2]Card{}
 		}
 	}
-	return *view
+	return view
 }

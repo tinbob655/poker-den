@@ -64,10 +64,10 @@ export default function useGame(): UseGameExports {
         };
     }, []);
 
-    async function startGame(): Promise<void> {
+    async function startGame(request: StartGameRequest): Promise<void> {
         setLoading(true);
         try {
-            await api.post("/start");
+            await api.post("/start", request);
         }
         catch (err) {
             setError(parseAxiosError(err).message);
