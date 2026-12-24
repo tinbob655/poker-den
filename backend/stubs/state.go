@@ -1,13 +1,16 @@
 package stubs
 
-import "slices"
+import (
+	"log"
+	"slices"
+)
 
 type GameState struct {
-	Players CircularArray[Player] `json:"players"`
+	Players []Player `json:"players"`
 
-	TurnIndex       int `json:"turnIndex"`
-	BigBlindIndex   int `json:"bigBlindIndex"`
-	SmallBlindIndex int `json:"smallBlindIndex"`
+	TurnIndex       CircularIndex `json:"turnIndex"`
+	BigBlindIndex   CircularIndex `json:"bigBlindIndex"`
+	SmallBlindIndex CircularIndex `json:"smallBlindIndex"`
 
 	Deck []Card    `json:"deck"`
 	Draw [5]OpCard `json:"draw"`
@@ -21,16 +24,51 @@ type Player struct {
 	Folded bool    `json:"folded"`
 }
 
-func (s *GameState) Advance(turn Turn) GameState {
-	//TODO: IMPLEMENT ME
-	return GameState{
-		Players:         nil,
-		TurnIndex:       0,
-		BigBlindIndex:   0,
-		SmallBlindIndex: 0,
-		Deck:            nil,
-		Draw:            [5]OpCard{},
+func (p *Player) addBet(amount int) {
+	if p.Bank < amount {
+		log.Fatal("Invalid raise amount")
+		return
 	}
+	p.Bet += amount
+	p.Bank -= amount
+}
+
+func (s *GameState) MaxBet() int {
+	maxBet := 0
+	for _, p := range s.Players {
+		maxBet = max(p.Bet, maxBet)
+	}
+	return maxBet
+}
+
+func (s *GameState) Advance(turn Turn) GameState {
+	//do not validate move here, assume already validated
+
+	newState := *s
+	currentPlayer := &newState.Players[newState.TurnIndex.Get()]
+
+	switch turn.MoveType {
+	case FOLD:
+		currentPlayer.Folded = true
+	case CHECK:
+	case MATCH:
+		amount := newState.MaxBet() - currentPlayer.Bet
+		currentPlayer.addBet(amount)
+	case RAISE:
+		currentPlayer.addBet(turn.MoveData.RaiseAmount)
+	}
+
+	//work out how far to increment the turn
+	for {
+		newState.TurnIndex.Increment()
+		nextPlayer := newState.Players[newState.TurnIndex.Get()]
+
+		if !(nextPlayer.Folded) || !(nextPlayer.Bank > 0) {
+			break
+		}
+	}
+
+	return newState
 }
 
 func (s *GameState) CalculateWinner() *Player {
@@ -42,8 +80,12 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 	view := s
 	view.Deck = []Card{}
 	view.Players = slices.Clone(s.Players)
-	for i := 1; i < len(view.Players); i++ {
-		view.Players[i].Hand = [2]Card{}
+
+	//delete all hands not belonging to the player
+	for i := range s.Players {
+		if view.Players[i].Name != player.Name {
+			view.Players[i].Hand = [2]Card{}
+		}
 	}
 	return *view
 }

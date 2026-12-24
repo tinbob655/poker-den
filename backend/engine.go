@@ -14,11 +14,12 @@ type Engine struct {
 func buildEngine(initialPlayers []stubs.Player) *Engine {
 
 	//create default game state
+	playerCount := len(initialPlayers)
 	state := stubs.GameState{
-		Players:         stubs.CircularArray[stubs.Player](initialPlayers),
-		TurnIndex:       0,
-		BigBlindIndex:   0,
-		SmallBlindIndex: 0,
+		Players:         initialPlayers,
+		TurnIndex:       stubs.CircularIndex{},
+		BigBlindIndex:   stubs.NewCircularIndex(playerCount),
+		SmallBlindIndex: stubs.NewCircularIndex(playerCount),
 		Deck:            []stubs.Card{},
 		Draw:            [5]stubs.OpCard{},
 	}
@@ -43,13 +44,13 @@ func buildEngine(initialPlayers []stubs.Player) *Engine {
 }
 
 func (e *Engine) botTurn() stubs.Turn {
-	currentPlayer := &e.state.Players[e.state.TurnIndex]
+	currentPlayer := &e.state.Players[e.state.TurnIndex.Get()]
 	refinedState := e.state.RefineViewToPlayer(currentPlayer)
 	return e.botEngine.Turn(refinedState)
 }
 
 func (e *Engine) isValidTurn(turn stubs.Turn) bool {
-	currentPlayer := e.state.Players[e.state.TurnIndex]
+	currentPlayer := e.state.Players[e.state.TurnIndex.Get()]
 
 	switch turn.MoveType {
 
@@ -58,7 +59,7 @@ func (e *Engine) isValidTurn(turn stubs.Turn) bool {
 		if currentPlayer.Folded {
 			return false
 		}
-		return e.state.Players.Prev(e.state.TurnIndex).Bet == currentPlayer.Bet
+		return e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet == currentPlayer.Bet
 
 	case stubs.FOLD:
 		//fold is valid if the player has not yet folded
@@ -69,7 +70,7 @@ func (e *Engine) isValidTurn(turn stubs.Turn) bool {
 		if currentPlayer.Folded {
 			return false
 		}
-		neededMoney := e.state.Players.Prev(e.state.TurnIndex).Bet - currentPlayer.Bet
+		neededMoney := e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
 		if neededMoney < 0 {
 			return false
 		}
@@ -86,11 +87,11 @@ func (e *Engine) isValidTurn(turn stubs.Turn) bool {
 		if turn.MoveData == nil || turn.MoveData.RaiseAmount <= 0 {
 			return false
 		}
-		if turn.MoveData.RaiseAmount > float64(currentPlayer.Bank) {
+		if turn.MoveData.RaiseAmount > currentPlayer.Bank {
 			return false
 		}
-		matchMoney := e.state.Players.Prev(e.state.TurnIndex).Bet - currentPlayer.Bet
-		if float64(matchMoney) < turn.MoveData.RaiseAmount {
+		matchMoney := e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
+		if matchMoney < turn.MoveData.RaiseAmount {
 			return false
 		}
 		return true

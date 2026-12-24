@@ -63,7 +63,7 @@ func (e *Engine) play(ctx context.Context, conn *websocket.Conn, messages <-chan
 		}
 
 		var turn stubs.Turn
-		if e.state.TurnIndex == 0 {
+		if e.state.TurnIndex.Get() == 0 {
 
 			//human plays
 			var err error

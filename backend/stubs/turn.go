@@ -15,5 +15,5 @@ type Turn struct {
 }
 
 type RaiseMove struct {
-	RaiseAmount float64 `json:"raiseAmount"`
+	RaiseAmount int `json:"raiseAmount"`
 }
