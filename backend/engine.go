@@ -38,7 +38,7 @@ func buildEngine(initialPlayerCount int) *Engine {
 	for i := range initialPlayerCount {
 		var name string
 		if i == 0 {
-			name = "Human"
+			name = "You"
 		} else {
 			index := rand.Intn(len(names))
 			name = names[index]
