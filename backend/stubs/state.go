@@ -92,5 +92,68 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 
 func (s *GameState) DescribeHumanHand() string {
 	//TODO: IMPLEMENT ME
+	//
 	return "Human hand"
+}
+
+func (s *GameState) IsPotResolved() bool {
+	bet := s.Players[0].Bet
+	for _, p := range s.Players {
+		if p.Bet != bet {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *GameState) IsValidTurn(turn Turn) bool {
+	currentPlayer := s.Players[s.TurnIndex.Get()]
+
+	switch turn.MoveType {
+
+	case CHECK:
+		//a check is valid if we have not folded and have the same bet as previous player
+		if currentPlayer.Folded {
+			return false
+		}
+		return s.Players[s.TurnIndex.DecrementSafe()].Bet == currentPlayer.Bet
+
+	case FOLD:
+		//fold is valid if the player has not yet folded
+		return !currentPlayer.Folded
+
+	case MATCH:
+		//match is valid if the player has not folded and they have enough money
+		if currentPlayer.Folded {
+			return false
+		}
+		neededMoney := s.Players[s.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
+		if neededMoney < 0 {
+			return false
+		}
+		if neededMoney > currentPlayer.Bank {
+			return false
+		}
+		return true
+
+	case RAISE:
+		//raise is valid if we have enough money and we at least match
+		if currentPlayer.Folded {
+			return false
+		}
+		if turn.MoveData == nil || turn.MoveData.RaiseAmount <= 0 {
+			return false
+		}
+		if turn.MoveData.RaiseAmount > currentPlayer.Bank {
+			return false
+		}
+		matchMoney := s.Players[s.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
+		if matchMoney > turn.MoveData.RaiseAmount {
+			return false
+		}
+		return true
+	}
+
+	//shouldn't get here
+	return false
 }

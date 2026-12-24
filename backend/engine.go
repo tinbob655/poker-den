@@ -9,10 +9,16 @@ import (
 )
 
 type Engine struct {
-	state        stubs.GameState
-	stateUpdates chan stubs.GameState
-	humanTurns   chan stubs.Turn
-	botEngine    bot.Bot
+	state      stubs.GameState
+	updates    chan Update
+	humanTurns chan stubs.Turn
+	botEngine  bot.Bot
+}
+
+type Update struct {
+	State           stubs.GameState
+	HandDescription string
+	Error           string //will be set if a move was rejected
 }
 
 func buildEngine(initialPlayerCount int) *Engine {
@@ -62,97 +68,63 @@ func buildEngine(initialPlayerCount int) *Engine {
 	})
 
 	return &Engine{
-		state:        state,
-		stateUpdates: make(chan stubs.GameState),
-		humanTurns:   make(chan stubs.Turn),
-		botEngine:    &bot.MonteCarloBot{},
+		state:      state,
+		updates:    make(chan Update),
+		humanTurns: make(chan stubs.Turn),
+		botEngine:  &bot.MonteCarloBot{},
 	}
 }
 
 func (e *Engine) play() {
+	defer close(e.updates)
 
-	//game loop
+	e.publishState()
+	botTimer := e.startBotTimer()
+
 	for {
 		var turn stubs.Turn
-		if e.state.TurnIndex.Get() == 0 {
+		select {
 
-			//human plays
-			//wait to receive human move
-			turn = <-e.humanTurns
-		} else {
+		//human turn received by WebSocket
+		case t, ok := <-e.humanTurns:
+			if !ok {
+				return
+			}
+			if e.state.TurnIndex.Get() != 0 || !e.state.IsValidTurn(turn) {
+				e.updates <- Update{Error: "Invalid move"}
+				continue
+			}
+			turn = t
 
-			//bots play
-			time.Sleep(800 * time.Millisecond)
+		//bot turn received
+		case <-botTimer:
 			turn = e.botTurn()
 		}
+
+		//advance the game
 		e.state = e.state.Advance(turn)
+		e.publishState()
+		botTimer = e.startBotTimer()
 	}
 }
 
+func (e *Engine) startBotTimer() <-chan time.Time {
+	if e.state.TurnIndex.Get() == 0 {
+		return nil // a nil channel never fires
+	}
+	return time.After(800 * time.Millisecond)
+}
+
+func (e *Engine) publishState() {
+	e.updates <- Update{
+		State:           e.state.RefineViewToPlayer(&e.state.Players[0]),
+		HandDescription: e.state.DescribeHumanHand(),
+	}
+}
+
+// botTurn works out which bot is playing, sends them only the information they are allowed and then returns the move they make
 func (e *Engine) botTurn() stubs.Turn {
 	currentPlayer := &e.state.Players[e.state.TurnIndex.Get()]
 	refinedState := e.state.RefineViewToPlayer(currentPlayer)
 	return e.botEngine.Turn(refinedState)
-}
-
-func (e *Engine) isValidTurn(turn stubs.Turn) bool {
-	currentPlayer := e.state.Players[e.state.TurnIndex.Get()]
-
-	switch turn.MoveType {
-
-	case stubs.CHECK:
-		//a check is valid if we have not folded and have the same bet as previous player
-		if currentPlayer.Folded {
-			return false
-		}
-		return e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet == currentPlayer.Bet
-
-	case stubs.FOLD:
-		//fold is valid if the player has not yet folded
-		return !currentPlayer.Folded
-
-	case stubs.MATCH:
-		//match is valid if the player has not folded and they have enough money
-		if currentPlayer.Folded {
-			return false
-		}
-		neededMoney := e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
-		if neededMoney < 0 {
-			return false
-		}
-		if neededMoney > currentPlayer.Bank {
-			return false
-		}
-		return true
-
-	case stubs.RAISE:
-		//raise is valid if we have enough money and we at least match
-		if currentPlayer.Folded {
-			return false
-		}
-		if turn.MoveData == nil || turn.MoveData.RaiseAmount <= 0 {
-			return false
-		}
-		if turn.MoveData.RaiseAmount > currentPlayer.Bank {
-			return false
-		}
-		matchMoney := e.state.Players[e.state.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
-		if matchMoney > turn.MoveData.RaiseAmount {
-			return false
-		}
-		return true
-	}
-
-	//shouldn't get here
-	return false
-}
-
-func (e *Engine) isPotResolved() bool {
-	bet := e.state.Players[0].Bet
-	for _, p := range e.state.Players {
-		if p.Bet != bet {
-			return false
-		}
-	}
-	return true
 }

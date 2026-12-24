@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 
 	"github.com/coder/websocket"
@@ -22,7 +21,8 @@ func serveGame(res http.ResponseWriter, req *http.Request) {
 	}
 	defer conn.CloseNow()
 
-	ctx := req.Context()
+	ctx, cancel := context.WithCancel(req.Context())
+	defer cancel()
 
 	//wait for the start signal
 	players, err := readStart(ctx, conn)
@@ -31,9 +31,10 @@ func serveGame(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if err := buildEngine(players).listen(ctx, conn); err != nil {
-		fmt.Println("Game ended: ", err.Error())
-	}
+	engine := buildEngine(players)
+	go engine.play()
+	go readTurns(ctx, conn, engine.humanTurns)
+	writeUpdates(ctx, conn, engine.updates)
 }
 
 // reads incoming messages down the socket forever
@@ -77,48 +78,33 @@ func readStart(ctx context.Context, conn *websocket.Conn) (int, error) {
 	}
 }
 
-// sends a state down the socket
-func writeState(ctx context.Context, conn *websocket.Conn, newState stubs.GameState) error {
-	return wsjson.Write(ctx, conn, stubs.StateMessage{
-		Type:            stubs.STATE,
-		State:           newState.RefineViewToPlayer(&newState.Players[0]),
-		HandDescription: newState.DescribeHumanHand(),
-	})
-}
+// keeps sending human moves to the engine forever
+func readTurns(ctx context.Context, conn *websocket.Conn, turns chan<- stubs.Turn) {
+	defer close(turns) //tells engine to stop
 
-func (e *Engine) listen(ctx context.Context, conn *websocket.Conn) error {
 	for {
-		newState := <-e.stateUpdates //sit and wait until the engine sends us a move, then send it to the frontend
-		if err := writeState(ctx, conn, newState); err != nil {
-			return err
+		msg, err := readMessage(ctx, conn)
+		if err != nil {
+			fmt.Println("Game ended: ", err.Error())
+			return
+		}
+		if msg.Type == stubs.TURN && msg.Turn != nil {
+			turns <- *msg.Turn
 		}
 	}
 }
 
-// reads human turns and sends them to the engine forever
-func (e *Engine) readHumanTurn(ctx context.Context, conn *websocket.Conn) {
-	for {
-		msg, err := readMessage(ctx, conn)
-		if err != nil {
-			fmt.Println(err.Error())
-			err := writeError(ctx, conn, "Invalid request")
-			if err != nil {
-				log.Fatal("WebSocket connection degraded")
-				return
-			}
+// sends updates from the engine to the client forever
+func writeUpdates(ctx context.Context, conn *websocket.Conn, updates <-chan Update) {
+	for u := range updates {
+		var msg any = stubs.StateMessage{Type: stubs.STATE, State: u.State, HandDescription: u.HandDescription}
+		if u.Error != "" {
+			msg = stubs.ErrorMessage{Type: stubs.ERROR, Error: u.Error}
 		}
-
-		if msg.Type == stubs.TURN && msg.Turn != nil {
-
-			if !e.isValidTurn(*msg.Turn) {
-				err := writeError(ctx, conn, "Invalid move")
-				if err != nil {
-					log.Fatal("Web socket connection degraded")
-					return
-				}
-			} else {
-				e.humanTurns <- *msg.Turn
-			}
+		if err := wsjson.Write(ctx, conn, msg); err != nil {
+			fmt.Println(err.Error())
+			conn.CloseNow()
+			//keep looping so the engine doesn't block
 		}
 	}
 }
