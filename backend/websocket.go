@@ -97,7 +97,7 @@ func readTurns(ctx context.Context, conn *websocket.Conn, turns chan<- stubs.Tur
 // sends updates from the engine to the client forever
 func writeUpdates(ctx context.Context, conn *websocket.Conn, updates <-chan Update) {
 	for u := range updates {
-		var msg any = stubs.StateMessage{Type: stubs.STATE, State: u.State, HandDescription: u.HandDescription}
+		var msg any = &stubs.StateMessage{Type: stubs.STATE, State: u.State, HandDescription: u.HandDescription}
 		if u.Error != "" {
 			msg = stubs.ErrorMessage{Type: stubs.ERROR, Error: u.Error}
 		}

@@ -90,7 +90,7 @@ func (e *Engine) play() {
 			if !ok {
 				return
 			}
-			if e.state.TurnIndex.Get() != 0 || !e.state.IsValidTurn(turn) {
+			if e.state.TurnIndex.Get() != 0 || !e.state.IsValidTurn(t) {
 				e.updates <- Update{Error: "Invalid move"}
 				continue
 			}

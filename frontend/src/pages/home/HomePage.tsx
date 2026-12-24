@@ -11,7 +11,7 @@ export default function HomePage(): React.ReactElement {
     const {state, handDescription, started, loading, error, startGame, makeTurn} = useGame();
     const [opponents, setOpponents] = useState<number>(3);
     const me = state.players[0];
-    const previous = state.players[state.players.length - 1];
+    const highestBet = Math.max(0, ...state.players.map(p => p.bet));
 
     function handleStart(opponents: number): void {
         startGame(opponents + 1);
@@ -44,7 +44,7 @@ export default function HomePage(): React.ReactElement {
                     <Table state={state}/>
                     <aside className="sidebar">
                         <HandOverview player={me} handName={handDescription}/>
-                        <ActionBar owed={previous.bet - me.bet}
+                        <ActionBar owed={highestBet - me.bet}
                                    bank={me.bank}
                                    canAct={state.turnIndex === 0 && !me.folded && !loading}
                                    onFold={handleFold}
