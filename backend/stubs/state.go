@@ -89,3 +89,8 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 	}
 	return view
 }
+
+func (s *GameState) DescribeHumanHand() string {
+	//TODO: IMPLEMENT ME
+	return "Human hand"
+}

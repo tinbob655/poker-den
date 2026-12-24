@@ -1,3 +1,123 @@
-div#table {
+@use '../../scss/variables' as vars;
 
+div#table {
+  container-type: inline-size;
+  width: min(100%, 64rem);
+  margin: 0 auto;
+  padding: vars.$space-6 0;
+
+  span { font-size: inherit; color: inherit; }
+
+  .room {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    --card-w: 6.4cqw;
+  }
+
+  .felt {
+    position: absolute;
+    inset: 8% 6%;
+    display: grid;
+    place-items: center;
+    border-radius: vars.$radius-pill;
+    border: 2.2cqw solid vars.$felt-rail;
+    background: radial-gradient(ellipse at 50% 40%, vars.$felt, vars.$felt-dark 85%);
+    box-shadow:
+      0 0 0 2px vars.$gold-700,
+      inset 0 0 0 2px vars.$gold-500,
+      inset 0 0 50px rgba(0, 0, 0, 0.6),
+      vars.$shadow-lg;
+
+    // gold inlay line
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 5%;
+      border: 1px solid rgba(vars.$gold, 0.25);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+  }
+
+  .centre { display: flex; flex-direction: column; align-items: center; gap: vars.$space-3; }
+  .board { display: flex; gap: 0.8cqw; }
+
+  .pot {
+    font-size: clamp(0.8rem, 1.8cqw, 1.15rem);
+    strong {
+      margin-left: vars.$space-2;
+      font-family: vars.$font-display;
+      font-size: 1.6em;
+      color: vars.$gold-300;
+    }
+  }
+
+  .seat {
+    position: absolute;
+    z-index: 1;
+    left: clamp(12cqw, var(--x), 88cqw);
+    top: var(--y);
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: clamp(0.7rem, 1.5cqw, 0.95rem);
+    --card-w: 5cqw;
+
+    .hole { display: flex; gap: 2px; margin-bottom: -1.2cqw; }
+
+    .plate {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 13cqw;
+      padding: vars.$space-1 vars.$space-3;
+      background: vars.$bg-raised;
+      border: 1px solid vars.$gold-700;
+      border-radius: vars.$radius-pill;
+      box-shadow: vars.$shadow-md;
+    }
+
+    .name { font-weight: vars.$weight-bold; }
+    .bank { color: vars.$gold-300; font-variant-numeric: tabular-nums; }
+    .status { color: vars.$text-secondary; }
+
+    .blind {
+      position: absolute;
+      top: -0.6em;
+      right: -0.6em;
+      display: grid;
+      place-items: center;
+      width: 2.2em;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: vars.$gold-500;
+      color: vars.$text-on-gold;
+      font-weight: vars.$weight-bold;
+      font-size: 0.8em;
+    }
+
+    &.folded { .hole, .plate { opacity: 0.4; filter: grayscale(1); } }
+
+    &.active .plate {
+      border-color: vars.$gold-100;
+      animation: turnGlow 1.6s ease-in-out infinite alternate;
+    }
+  }
+
+  @container (max-width: 600px) {
+    .room { aspect-ratio: 3 / 4; --card-w: 10cqw; }
+    .board { gap: 1cqw; }
+    .seat { --card-w: 8cqw; .plate { min-width: 20cqw; } }
+  }
+}
+
+@keyframes turnGlow {
+  from { box-shadow: 0 0 4px rgba(vars.$gold, 0.3); }
+  to { box-shadow: 0 0 24px rgba(vars.$gold, 0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  div#table .seat.active .plate { animation: none; box-shadow: vars.$shadow-gold; }
 }

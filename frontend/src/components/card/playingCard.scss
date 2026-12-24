@@ -1,0 +1,58 @@
+@use '../../scss/variables' as vars;
+
+.playingCard {
+  --w: var(--card-w, 4rem);
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--w);
+  height: calc(var(--w) * 1.42);
+  border-radius: calc(var(--w) * 0.11);
+
+  span { font-family: vars.$font-display; color: inherit; line-height: 1; }
+
+  &.empty { border: 1px dashed rgba(vars.$gold, 0.4); }
+
+  &.face, &.back {
+    box-shadow: vars.$shadow-sm;
+    animation: deal vars.$duration-slow vars.$ease both;
+  }
+
+  &.face {
+    background: vars.$card-face;
+    color: vars.$card-suit-dark;
+    &.red { color: vars.$card-suit-red; }
+  }
+
+  &.back {
+    border: calc(var(--w) * 0.07) solid vars.$card-face;
+    background:
+      repeating-linear-gradient(45deg, rgba(vars.$gold, 0.45) 0 1px, transparent 1px 6px),
+      repeating-linear-gradient(-45deg, rgba(vars.$gold, 0.45) 0 1px, transparent 1px 6px),
+      vars.$card-back;
+  }
+
+  .corner {
+    position: absolute;
+    top: 7%;
+    left: 9%;
+    text-align: center;
+    font-size: calc(var(--w) * 0.3);
+    font-weight: vars.$weight-bold;
+  }
+
+  .pip {
+    position: absolute;
+    right: 8%;
+    bottom: 6%;
+    font-size: calc(var(--w) * 0.62);
+  }
+}
+
+@keyframes deal {
+  from { opacity: 0; transform: translateY(-40%) rotate(-12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playingCard { animation: none !important; }
+}

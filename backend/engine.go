@@ -4,6 +4,7 @@ import (
 	"backend/bot"
 	"backend/stubs"
 	"math/rand"
+	"slices"
 )
 
 type Engine struct {
@@ -11,17 +12,37 @@ type Engine struct {
 	botEngine bot.Bot
 }
 
-func buildEngine(initialPlayers []stubs.Player) *Engine {
+func buildEngine(initialPlayerCount int) *Engine {
 
 	//create default game state
-	playerCount := len(initialPlayers)
 	state := stubs.GameState{
-		Players:         initialPlayers,
+		Players:         []stubs.Player{},
 		TurnIndex:       stubs.CircularIndex{},
-		BigBlindIndex:   stubs.NewCircularIndex(playerCount),
-		SmallBlindIndex: stubs.NewCircularIndex(playerCount),
+		BigBlindIndex:   stubs.NewCircularIndex(initialPlayerCount),
+		SmallBlindIndex: stubs.NewCircularIndex(initialPlayerCount),
 		Deck:            []stubs.Card{},
 		Draw:            [5]stubs.OpCard{},
+	}
+
+	//add players
+	names := []string{"Clive", "Adam", "Dave", "Pete", "John", "Eddie", "Arthur", "Steve", "Joe"}
+	for i := range initialPlayerCount {
+		var name string
+		if i == 0 {
+			name = "Human"
+		} else {
+			index := rand.Intn(len(names))
+			name = names[index]
+			names = slices.Delete(names, index, index+1)
+		}
+		player := stubs.Player{
+			Name:   name,
+			Hand:   [2]stubs.Card{},
+			Bank:   1000,
+			Bet:    0,
+			Folded: false,
+		}
+		state.Players = append(state.Players, player)
 	}
 
 	//build the deck

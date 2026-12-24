@@ -1,0 +1,58 @@
+@use '../../scss/variables' as vars;
+
+.homePage {
+  .error { color: vars.$danger; text-align: center; }
+
+  .dock {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: vars.$space-6;
+    width: min(100%, 64rem);
+    margin: 0 auto;
+    padding-top: vars.$space-5;
+    border-top: 1px solid vars.$border-subtle;
+  }
+
+  .lobby {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: vars.$space-5;
+    max-width: 26rem;
+    margin: vars.$space-7 auto;
+    padding: vars.$space-7 vars.$space-5;
+    border: 2px solid vars.$gold-700;
+    border-radius: 50% / 22%;
+    background: radial-gradient(ellipse, vars.$felt, vars.$felt-dark);
+    box-shadow: 0 0 0 10px vars.$felt-rail, vars.$shadow-lg;
+
+    h2 { margin: 0; color: vars.$gold-100; font-size: vars.$text-2xl; }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: vars.$space-2;
+      font-family: vars.$font-body;
+      color: vars.$text-primary;
+    }
+
+    input { accent-color: vars.$gold-500; }
+
+    button {
+      padding: vars.$space-3 vars.$space-6;
+      border: none;
+      border-radius: vars.$radius-pill;
+      background: vars.$primary;
+      color: vars.$text-on-gold;
+      font-weight: vars.$weight-bold;
+      cursor: pointer;
+
+      &:hover:enabled { background: vars.$primary-hover; box-shadow: vars.$shadow-gold; }
+      &:focus-visible { outline: vars.$focus-width solid vars.$focus-ring; outline-offset: 3px; }
+      &:disabled { background: vars.$disabled-bg; color: vars.$disabled-text; cursor: wait; }
+    }
+  }
+}

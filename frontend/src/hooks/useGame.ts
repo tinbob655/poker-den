@@ -4,6 +4,7 @@ import type {Turn} from "../types/turn";
 import type {StartGameRequest} from "../DTO/startGame";
 import api from "../axios.ts";
 import parseAxiosError from "../functions/parseAxiosError.ts";
+import type {AxiosResponse} from "axios";
 
 interface UseGameExports {
     state: GameState;
@@ -13,6 +14,7 @@ interface UseGameExports {
 
     startGame(request: StartGameRequest): Promise<void>;
     makeTurn(turn: Turn): void;
+    describeHand(): Promise<string>;
 }
 
 const defaultState: GameState = {
@@ -82,5 +84,10 @@ export default function useGame(): UseGameExports {
         socket.send(JSON.stringify(turn));
     }
 
-    return {state, started, loading, error, startGame, makeTurn};
+    async function describeHand(): Promise<string> {
+        const res: AxiosResponse<string> = await api.get("/describeHand");
+        return res.data;
+    }
+
+    return {state, started, loading, error, startGame, makeTurn, describeHand};
 }

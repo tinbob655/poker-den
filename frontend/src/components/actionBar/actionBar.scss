@@ -1,0 +1,32 @@
+@use '../../scss/variables' as vars;
+
+.actionBar {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$space-3;
+  width: min(100%, 24rem);
+
+  .turnNote { margin: 0; text-align: center; }
+  .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: vars.$space-2; }
+
+  button {
+    width: 100%;
+    padding: vars.$space-3 vars.$space-2;
+    background: vars.$bg-raised;
+    border: 1px solid vars.$gold-700;
+    border-radius: vars.$radius-md;
+    cursor: pointer;
+    transition: background vars.$duration-fast, translate vars.$duration-fast;
+
+    &:hover:enabled { background: vars.$bg-hover; translate: 0 -2px; }
+    &:active:enabled { translate: 0; }
+    &:focus-visible { outline: vars.$focus-width solid vars.$focus-ring; outline-offset: 2px; }
+    &:disabled { background: vars.$disabled-bg; border-color: transparent; color: vars.$disabled-text; cursor: not-allowed; }
+
+    &.fold:enabled { color: vars.$danger; }
+    &.raise:enabled { background: vars.$primary; color: vars.$text-on-gold; font-weight: vars.$weight-bold; }
+    &.raise:hover:enabled { background: vars.$primary-hover; }
+  }
+
+  input { width: 100%; accent-color: vars.$gold-500; }
+}

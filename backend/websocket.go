@@ -29,14 +29,14 @@ func serveGame(res http.ResponseWriter, req *http.Request) {
 	go readSocket(ctx, cancel, conn, messages)
 
 	//wait until frontend sends start signal
-	var initialPlayers []stubs.Player
+	var initialPlayerCount int
 	select {
-	case initialPlayers = <-start:
+	case initialPlayerCount = <-start:
 	case <-ctx.Done():
 		return
 	}
 
-	if err := buildEngine(initialPlayers).play(ctx, conn, messages); err != nil {
+	if err := buildEngine(initialPlayerCount).play(ctx, conn, messages); err != nil {
 		fmt.Println("Game ended: ", err.Error())
 	}
 }

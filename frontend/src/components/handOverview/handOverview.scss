@@ -1,0 +1,27 @@
+@use '../../scss/variables' as vars;
+
+.handOverview {
+  display: flex;
+  align-items: center;
+  gap: vars.$space-6;
+  --card-w: 5rem;
+
+  .fan {
+    display: flex;
+    > :first-child { rotate: -7deg; }
+    > :last-child { rotate: 7deg; margin-left: -1rem; translate: 0 0.3rem; }
+  }
+
+  h2 { margin: 0 0 vars.$space-2; }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: vars.$space-1 vars.$space-4;
+    margin: 0;
+    font-family: vars.$font-body;
+  }
+
+  dt { color: vars.$text-muted; }
+  dd { margin: 0; color: vars.$gold-300; font-variant-numeric: tabular-nums; }
+}

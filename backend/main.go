@@ -2,7 +2,6 @@ package main
 
 import (
 	"backend/DTO"
-	"backend/stubs"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,7 +9,7 @@ import (
 	"github.com/rs/cors"
 )
 
-var start = make(chan []stubs.Player)
+var start = make(chan int)
 
 func main() {
 
@@ -30,6 +29,7 @@ func main() {
 
 	//api mappings
 	mux.HandleFunc("POST /api/start", startGame)
+	mux.HandleFunc("GET /api/describeHand", describeHand)
 
 	//WebSocket mapping
 	mux.HandleFunc("GET /api/ws", serveGame)
@@ -49,7 +49,7 @@ func startGame(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "Invalid start game request", http.StatusBadRequest)
 		return
 	}
-	if body.Players == nil || len(body.Players) <= 1 {
+	if body.Players <= 1 {
 		fmt.Println("User tried to start game with invalid players")
 		http.Error(res, "Invalid player count", http.StatusBadRequest)
 		return
@@ -62,4 +62,9 @@ func startGame(res http.ResponseWriter, req *http.Request) {
 	default:
 		http.Error(res, "Not ready to start", http.StatusConflict)
 	}
+}
+
+func describeHand(res http.ResponseWriter, req *http.Request) {
+	res.Header().Set("Content-Type", "text/plain")
+	fmt.Fprint(res, "Human hand")
 }
