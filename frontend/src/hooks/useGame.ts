@@ -21,6 +21,7 @@ const defaultState: GameState = {
     smallBlindIndex: -1,
     deck: [],
     draw: [null, null, null, null, null],
+    handOver: false,
 }
 
 export default function useGame(): UseGameExports {
@@ -30,6 +31,7 @@ export default function useGame(): UseGameExports {
     const [started, setStarted] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
+
     const socketRef = useRef<WebSocket | null>(null);
     const waiting = useRef(false);
 

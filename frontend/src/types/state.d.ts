@@ -9,6 +9,8 @@ export default interface GameState {
 
     deck: Card[];
     draw: [OpCard, OpCard, OpCard, OpCard, OpCard];
+
+    handOver: boolean;
 }
 
 export interface Player {

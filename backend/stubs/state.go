@@ -14,6 +14,8 @@ type GameState struct {
 
 	Deck Stack[Card] `json:"deck"`
 	Draw [5]OpCard   `json:"draw"`
+
+	HandOver bool `json:"handOver"`
 }
 
 type Player struct {
@@ -45,6 +47,8 @@ func (s *GameState) Advance(turn Turn) GameState {
 	//do not validate move here, assume already validated
 
 	newState := *s
+	newState.Players = slices.Clone(s.Players)
+	newState.Deck = slices.Clone(s.Deck)
 	currentPlayer := &newState.Players[newState.TurnIndex.Get()]
 
 	switch turn.MoveType {
@@ -52,18 +56,22 @@ func (s *GameState) Advance(turn Turn) GameState {
 		currentPlayer.Folded = true
 	case CHECK:
 	case MATCH:
-		amount := newState.MaxBet() - currentPlayer.Bet
+		amount := min(newState.MaxBet()-currentPlayer.Bet, currentPlayer.Bank)
 		currentPlayer.addBet(amount)
 	case RAISE:
 		currentPlayer.addBet(turn.MoveData.RaiseAmount)
 	}
 
 	//work out how far to increment the turn
-	for {
-		newState.TurnIndex.Increment()
-		nextPlayer := newState.Players[newState.TurnIndex.Get()]
+	if remaining := newState.stillIn(); len(remaining) == 1 {
+		newState.awardPot(remaining[0])
+		return newState
+	}
 
-		if !(nextPlayer.Folded) || !(nextPlayer.Bank > 0) {
+	for range len(newState.Players) {
+		newState.TurnIndex.Increment()
+		next := newState.Players[newState.TurnIndex.Get()]
+		if !next.Folded && next.Bank > 0 {
 			break
 		}
 	}
@@ -122,6 +130,10 @@ func (s *GameState) DescribeHumanHand() string {
 func (s *GameState) IsValidTurn(turn Turn) bool {
 	currentPlayer := s.Players[s.TurnIndex.Get()]
 
+	if s.HandOver || currentPlayer.Bank == 0 {
+		return false
+	}
+
 	switch turn.MoveType {
 
 	case CHECK:
@@ -137,17 +149,7 @@ func (s *GameState) IsValidTurn(turn Turn) bool {
 
 	case MATCH:
 		//match is valid if the player has not folded and they have enough money
-		if currentPlayer.Folded {
-			return false
-		}
-		neededMoney := s.MaxBet() - currentPlayer.Bet
-		if neededMoney < 0 {
-			return false
-		}
-		if neededMoney > currentPlayer.Bank {
-			return false
-		}
-		return true
+		return !currentPlayer.Folded && s.MaxBet() > currentPlayer.Bet
 
 	case RAISE:
 		//raise is valid if we have enough money and we at least match
@@ -161,7 +163,7 @@ func (s *GameState) IsValidTurn(turn Turn) bool {
 			return false
 		}
 		matchMoney := s.MaxBet() - currentPlayer.Bet
-		if matchMoney > turn.MoveData.RaiseAmount {
+		if matchMoney >= turn.MoveData.RaiseAmount {
 			return false
 		}
 		return true
@@ -169,4 +171,24 @@ func (s *GameState) IsValidTurn(turn Turn) bool {
 
 	//shouldn't get here
 	return false
+}
+
+// stillIn returns all players who haven't folded
+func (s *GameState) stillIn() []*Player {
+	var players []*Player
+	for i := range s.Players {
+		if !s.Players[i].Folded {
+			players = append(players, &s.Players[i])
+		}
+	}
+	return players
+}
+
+// awardPot gives every bet to the winner and ends the hand
+func (s *GameState) awardPot(winner *Player) {
+	for i := range s.Players {
+		winner.Bank += s.Players[i].Bet
+		s.Players[i].Bet = 0
+	}
+	s.HandOver = true
 }

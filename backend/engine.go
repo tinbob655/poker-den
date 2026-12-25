@@ -99,6 +99,14 @@ func (e *Engine) play() {
 		//bot turn received
 		case <-botTimer:
 			turn = e.botTurn()
+
+			//if the bot makes an invalid turn, try to let them check. If they cannot check then make them fold
+			if !e.state.IsValidTurn(turn) {
+				turn = stubs.Turn{MoveType: stubs.CHECK}
+				if !e.state.IsValidTurn(turn) {
+					turn.MoveType = stubs.FOLD
+				}
+			}
 		}
 
 		//advance the game
@@ -109,8 +117,9 @@ func (e *Engine) play() {
 }
 
 func (e *Engine) startBotTimer() <-chan time.Time {
-	if e.state.TurnIndex.Get() == 0 {
-		return nil // a nil channel never fires
+	index := e.state.TurnIndex.Get()
+	if e.state.HandOver || index == 0 || e.state.Players[index].Bank == 0 {
+		return nil //doesn't update the channel
 	}
 	return time.After(800 * time.Millisecond)
 }
