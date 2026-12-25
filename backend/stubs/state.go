@@ -71,9 +71,33 @@ func (s *GameState) Advance(turn Turn) GameState {
 	return newState
 }
 
+// CalculateWinner returns the player with the best hand who hasn't folded.
+// It needs the full state (not a refined view). On an exact tie the first such player is returned.
 func (s *GameState) CalculateWinner() *Player {
-	//TODO: IMPLEMENT ME
-	return nil
+	var winner *Player
+	best := HandValue(-1)
+
+	for i := range s.Players {
+		player := &s.Players[i]
+		if player.Folded {
+			continue
+		}
+		if value := Evaluate(s.cardsFor(*player)); value > best {
+			winner, best = player, value
+		}
+	}
+	return winner
+}
+
+// cardsFor gives a player's hand along with any community cards dealt so far
+func (s *GameState) cardsFor(player Player) []Card {
+	cards := []Card{player.Hand[0], player.Hand[1]}
+	for _, card := range s.Draw {
+		if card != nil {
+			cards = append(cards, *card)
+		}
+	}
+	return cards
 }
 
 func (s *GameState) RefineViewToPlayer(player *Player) GameState {
@@ -91,18 +115,8 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 }
 
 func (s *GameState) DescribeHumanHand() string {
-	//TODO: IMPLEMENT ME
-	return "Your hand"
-}
-
-func (s *GameState) IsPotResolved() bool {
-	bet := s.Players[0].Bet
-	for _, p := range s.Players {
-		if p.Bet != bet {
-			return false
-		}
-	}
-	return true
+	//the human is always player 0
+	return Evaluate(s.cardsFor(s.Players[0])).Describe()
 }
 
 func (s *GameState) IsValidTurn(turn Turn) bool {
@@ -111,11 +125,11 @@ func (s *GameState) IsValidTurn(turn Turn) bool {
 	switch turn.MoveType {
 
 	case CHECK:
-		//a check is valid if we have not folded and have the same bet as previous player
+		//a check is valid if we have not folded and have matched the highest bet
 		if currentPlayer.Folded {
 			return false
 		}
-		return s.Players[s.TurnIndex.DecrementSafe()].Bet == currentPlayer.Bet
+		return s.MaxBet() == currentPlayer.Bet
 
 	case FOLD:
 		//fold is valid if the player has not yet folded
@@ -126,7 +140,7 @@ func (s *GameState) IsValidTurn(turn Turn) bool {
 		if currentPlayer.Folded {
 			return false
 		}
-		neededMoney := s.Players[s.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
+		neededMoney := s.MaxBet() - currentPlayer.Bet
 		if neededMoney < 0 {
 			return false
 		}
@@ -146,7 +160,7 @@ func (s *GameState) IsValidTurn(turn Turn) bool {
 		if turn.MoveData.RaiseAmount > currentPlayer.Bank {
 			return false
 		}
-		matchMoney := s.Players[s.TurnIndex.DecrementSafe()].Bet - currentPlayer.Bet
+		matchMoney := s.MaxBet() - currentPlayer.Bet
 		if matchMoney > turn.MoveData.RaiseAmount {
 			return false
 		}
