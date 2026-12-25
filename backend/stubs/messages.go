@@ -3,9 +3,10 @@ package stubs
 type MessageType string
 
 const (
-	//START and TURN go from client to server
+	//START TURN and NEXT go from client to server
 	START MessageType = "START"
 	TURN  MessageType = "TURN"
+	NEXT  MessageType = "NEXT"
 
 	//STATE and ERROR go from server to client
 	STATE MessageType = "STATE"

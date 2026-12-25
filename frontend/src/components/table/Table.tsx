@@ -5,8 +5,8 @@ import Seat from "./Seat.tsx";
 import './table.scss';
 
 export default function Table({state}: { state: GameState }): React.ReactElement {
-    const {players, draw, turnIndex, smallBlindIndex, bigBlindIndex} = state;
-    const pot = players.reduce((sum, p) => sum + p.bet, 0);
+    const {players, draw, turnIndex, smallBlindIndex, bigBlindIndex, handOver} = state;
+    const pot = players.reduce((sum, p) => sum + p.totalBet, 0);
 
     return (
         <div id="table">
@@ -28,7 +28,7 @@ export default function Table({state}: { state: GameState }): React.ReactElement
                                  player={player}
                                  x={50 + 44 * Math.cos(angle)}
                                  y={50 + 40 * Math.sin(angle)}
-                                 active={i === turnIndex}
+                                 active={!handOver && i === turnIndex}
                                  blind={i === smallBlindIndex ? 'SB' : i === bigBlindIndex ? 'BB' : null}/>;
                 })}
             </div>

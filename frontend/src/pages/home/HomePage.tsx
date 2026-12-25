@@ -8,10 +8,9 @@ import './homePage.scss';
 
 
 export default function HomePage(): React.ReactElement {
-    const {state, handDescription, started, loading, error, startGame, makeTurn} = useGame();
+    const {state, handDescription, started, loading, error, startGame, makeTurn, nextHand} = useGame();
     const [opponents, setOpponents] = useState<number>(3);
     const me = state.players[0];
-    const highestBet = Math.max(0, ...state.players.map(p => p.bet));
 
     function handleStart(opponents: number): void {
         startGame(opponents + 1);
@@ -33,6 +32,21 @@ export default function HomePage(): React.ReactElement {
         makeTurn({moveType: "RAISE", moveData: {raiseAmount: amount}});
     }
 
+    //what goes under your hand once it is finished
+    function handResult(): React.ReactElement {
+        return (
+            <div className="actionBar">
+                <p className="turnNote" role="status">{state.result}</p>
+                {state.gameOver
+                    ? <>
+                        <p className="turnNote">{me.bank > 0 ? 'You won the game!' : 'You are out of chips.'}</p>
+                        <button className="raise" onClick={() => window.location.reload()}>Play again</button>
+                    </>
+                    : <button className="raise" onClick={nextHand}>Next hand</button>}
+            </div>
+        );
+    }
+
     return (
         <div className="page homePage">
             <PageHeader title="Welcome to the Poker Den!" subtitle="Try your best to beat the bot"/>
@@ -44,13 +58,15 @@ export default function HomePage(): React.ReactElement {
                     <Table state={state}/>
                     <aside className="sidebar">
                         <HandOverview player={me} handName={handDescription}/>
-                        <ActionBar owed={highestBet - me.bet}
-                                   bank={me.bank}
-                                   canAct={state.turnIndex === 0 && !me.folded && !loading}
-                                   onFold={handleFold}
-                                   onCheck={handleCheck}
-                                   onMatch={handleMatch}
-                                   onRaise={handleRaise}/>
+                        {state.handOver
+                            ? handResult()
+                            : <ActionBar owed={state.currentBet - me.bet}
+                                         bank={me.bank}
+                                         canAct={state.turnIndex === 0 && !me.folded && me.bank > 0 && !loading}
+                                         onFold={handleFold}
+                                         onCheck={handleCheck}
+                                         onMatch={handleMatch}
+                                         onRaise={handleRaise}/>}
                     </aside>
                 </div>
             ) : (

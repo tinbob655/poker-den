@@ -30,7 +30,7 @@ export default function ActionBar(props: ActionBarProps): React.ReactElement {
                     ? <button disabled={!canAct} onClick={onMatch}>
                         {owed >= bank ? `All in ${bank.toLocaleString()}` : `Call ${owed.toLocaleString()}`}
                     </button>
-                    : <button disabled={!canAct || owed !== 0} onClick={onCheck}>Check</button>}
+                    : <button disabled={!canAct} onClick={onCheck}>Check</button>}
                 <button className="raise" disabled={!canRaise} onClick={() => onRaise(raise)}>
                     {canRaise ? `Raise ${raise.toLocaleString()}` : 'Raise'}
                 </button>

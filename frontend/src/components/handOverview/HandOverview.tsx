@@ -15,7 +15,7 @@ export default function HandOverview({player, handName}: { player: Player; handN
                     <dt>Stack</dt>
                     <dd>{player.bank.toLocaleString()}</dd>
                     <dt>In the pot</dt>
-                    <dd>{player.bet.toLocaleString()}</dd>
+                    <dd>{player.totalBet.toLocaleString()}</dd>
                 </dl>
             </div>
         </section>

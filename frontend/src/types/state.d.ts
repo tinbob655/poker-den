@@ -10,7 +10,10 @@ export default interface GameState {
     deck: Card[];
     draw: [OpCard, OpCard, OpCard, OpCard, OpCard];
 
+    currentBet: number;
     handOver: boolean;
+    gameOver: boolean;
+    result: string;
 }
 
 export interface Player {
@@ -18,5 +21,7 @@ export interface Player {
     hand: [Card, Card];
     bank: number;
     bet: number;
+    totalBet: number;
     folded: boolean;
+    out: boolean;
 }

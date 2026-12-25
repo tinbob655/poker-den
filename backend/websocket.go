@@ -33,7 +33,7 @@ func serveGame(res http.ResponseWriter, req *http.Request) {
 
 	engine := buildEngine(players)
 	go engine.play()
-	go readTurns(ctx, conn, engine.humanTurns)
+	go readTurns(ctx, conn, engine.humanTurns, engine.nextHands)
 	writeUpdates(ctx, conn, engine.updates)
 }
 
@@ -79,7 +79,7 @@ func readStart(ctx context.Context, conn *websocket.Conn) (int, error) {
 }
 
 // keeps sending human moves to the engine forever
-func readTurns(ctx context.Context, conn *websocket.Conn, turns chan<- stubs.Turn) {
+func readTurns(ctx context.Context, conn *websocket.Conn, turns chan<- stubs.Turn, nextHands chan<- struct{}) {
 	defer close(turns) //tells engine to stop
 
 	for {
@@ -88,8 +88,11 @@ func readTurns(ctx context.Context, conn *websocket.Conn, turns chan<- stubs.Tur
 			fmt.Println("Game ended: ", err.Error())
 			return
 		}
-		if msg.Type == stubs.TURN && msg.Turn != nil {
+		switch {
+		case msg.Type == stubs.TURN && msg.Turn != nil:
 			turns <- *msg.Turn
+		case msg.Type == stubs.NEXT:
+			nextHands <- struct{}{}
 		}
 	}
 }

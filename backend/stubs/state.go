@@ -2,7 +2,14 @@ package stubs
 
 import (
 	"log"
+	"math/rand"
 	"slices"
+)
+
+const (
+	SmallBlind   = 10
+	BigBlind     = 20
+	StartingBank = 1000
 )
 
 type GameState struct {
@@ -11,90 +18,66 @@ type GameState struct {
 	TurnIndex       CircularIndex `json:"turnIndex"`
 	BigBlindIndex   CircularIndex `json:"bigBlindIndex"`
 	SmallBlindIndex CircularIndex `json:"smallBlindIndex"`
+	DealerIndex     CircularIndex `json:"-"`
 
 	Deck Stack[Card] `json:"deck"`
 	Draw [5]OpCard   `json:"draw"`
 
-	HandOver bool `json:"handOver"`
+	CurrentBet int    `json:"currentBet"` //what you need to have bet this round to stay in
+	HandOver   bool   `json:"handOver"`
+	GameOver   bool   `json:"gameOver"`
+	Result     string `json:"result"`
+	Showdown   bool   `json:"-"` //true when cards should be revealed
 }
 
 type Player struct {
-	Name   string  `json:"name"`
-	Hand   [2]Card `json:"hand"`
-	Bank   int     `json:"bank"`
-	Bet    int     `json:"bet"`
-	Folded bool    `json:"folded"`
+	Name     string  `json:"name"`
+	Hand     [2]Card `json:"hand"`
+	Bank     int     `json:"bank"`
+	Bet      int     `json:"bet"`      //this betting round
+	TotalBet int     `json:"totalBet"` //this whole hand
+	Folded   bool    `json:"folded"`
+	Out      bool    `json:"out"` //has no chips left, so is no longer dealt in
+	Acted    bool    `json:"-"`   //has had a turn since the last raise
 }
 
 func (p *Player) addBet(amount int) {
 	if p.Bank < amount {
 		log.Fatal("Invalid raise amount")
-		return
 	}
 	p.Bet += amount
+	p.TotalBet += amount
 	p.Bank -= amount
 }
 
-func (s *GameState) MaxBet() int {
-	maxBet := 0
-	for _, p := range s.Players {
-		maxBet = max(p.Bet, maxBet)
-	}
-	return maxBet
+// canAct reports whether a player can still make decisions this hand
+func (p Player) canAct() bool {
+	return !p.Folded && p.Bank > 0
 }
 
-func (s *GameState) Advance(turn Turn) GameState {
-	//do not validate move here, assume already validated
-
-	newState := *s
-	newState.Players = slices.Clone(s.Players)
-	newState.Deck = slices.Clone(s.Deck)
-	currentPlayer := &newState.Players[newState.TurnIndex.Get()]
-
-	switch turn.MoveType {
-	case FOLD:
-		currentPlayer.Folded = true
-	case CHECK:
-	case MATCH:
-		amount := min(newState.MaxBet()-currentPlayer.Bet, currentPlayer.Bank)
-		currentPlayer.addBet(amount)
-	case RAISE:
-		currentPlayer.addBet(turn.MoveData.RaiseAmount)
-	}
-
-	//work out how far to increment the turn
-	if remaining := newState.stillIn(); len(remaining) == 1 {
-		newState.awardPot(remaining[0])
-		return newState
-	}
-
-	for range len(newState.Players) {
-		newState.TurnIndex.Increment()
-		next := newState.Players[newState.TurnIndex.Get()]
-		if !next.Folded && next.Bank > 0 {
-			break
+// NewDeck returns a shuffled deck
+func NewDeck() Stack[Card] {
+	deck := Stack[Card]{}
+	for _, suit := range Suits {
+		for rank := TWO; rank <= ACE; rank++ {
+			deck.Push(Card{Rank: rank, Suit: suit})
 		}
 	}
-
-	return newState
+	rand.Shuffle(len(deck), func(i, j int) {
+		deck[i], deck[j] = deck[j], deck[i]
+	})
+	return deck
 }
 
-// CalculateWinner returns the player with the best hand who hasn't folded.
-// It needs the full state (not a refined view). On an exact tie the first such player is returned.
-func (s *GameState) CalculateWinner() *Player {
-	var winner *Player
-	best := HandValue(-1)
-
-	for i := range s.Players {
-		player := &s.Players[i]
-		if player.Folded {
-			continue
-		}
-		if value := Evaluate(s.cardsFor(*player)); value > best {
-			winner, best = player, value
+// seatAfter returns the first seat clockwise of from whose player passes the test
+func (s *GameState) seatAfter(from int, test func(Player) bool) int {
+	for i := 1; i <= len(s.Players); i++ {
+		seat := (from + i) % len(s.Players)
+		if test(s.Players[seat]) {
+			return seat
 		}
 	}
-	return winner
+	return from
 }
 
 // cardsFor gives a player's hand along with any community cards dealt so far
@@ -113,9 +96,9 @@ func (s *GameState) RefineViewToPlayer(player *Player) GameState {
 	view.Deck = []Card{}
 	view.Players = slices.Clone(s.Players)
 
-	//delete all hands not belonging to the player
-	for i := range s.Players {
-		if view.Players[i].Name != player.Name {
+	//hide other hands, unless they are being shown down
+	for i, p := range s.Players {
+		if p.Name != player.Name && !(s.Showdown && !p.Folded) {
 			view.Players[i].Hand = [2]Card{}
 		}
 	}
@@ -128,67 +111,25 @@ func (s *GameState) DescribeHumanHand() string {
 }
 
 func (s *GameState) IsValidTurn(turn Turn) bool {
-	currentPlayer := s.Players[s.TurnIndex.Get()]
-
-	if s.HandOver || currentPlayer.Bank == 0 {
+	player := s.Players[s.TurnIndex.Get()]
+	if s.HandOver || !player.canAct() {
 		return false
 	}
+	owed := s.CurrentBet - player.Bet
 
 	switch turn.MoveType {
-
 	case CHECK:
-		//a check is valid if we have not folded and have matched the highest bet
-		if currentPlayer.Folded {
-			return false
-		}
-		return s.MaxBet() == currentPlayer.Bet
-
+		return owed <= 0
 	case FOLD:
-		//fold is valid if the player has not yet folded
-		return !currentPlayer.Folded
-
-	case MATCH:
-		//match is valid if the player has not folded and they have enough money
-		return !currentPlayer.Folded && s.MaxBet() > currentPlayer.Bet
-
-	case RAISE:
-		//raise is valid if we have enough money and we at least match
-		if currentPlayer.Folded {
-			return false
-		}
-		if turn.MoveData == nil || turn.MoveData.RaiseAmount <= 0 {
-			return false
-		}
-		if turn.MoveData.RaiseAmount > currentPlayer.Bank {
-			return false
-		}
-		matchMoney := s.MaxBet() - currentPlayer.Bet
-		if matchMoney >= turn.MoveData.RaiseAmount {
-			return false
-		}
 		return true
-	}
-
-	//shouldn't get here
-	return false
-}
-
-// stillIn returns all players who haven't folded
-func (s *GameState) stillIn() []*Player {
-	var players []*Player
-	for i := range s.Players {
-		if !s.Players[i].Folded {
-			players = append(players, &s.Players[i])
+	case MATCH:
+		return owed > 0 //going all in for less is allowed
+	case RAISE:
+		if turn.MoveData == nil {
+			return false
 		}
+		amount := turn.MoveData.RaiseAmount
+		return amount > max(owed, 0) && amount <= player.Bank
 	}
-	return players
-}
-
-// awardPot gives every bet to the winner and ends the hand
-func (s *GameState) awardPot(winner *Player) {
-	for i := range s.Players {
-		winner.Bank += s.Players[i].Bet
-		s.Players[i].Bet = 0
-	}
-	s.HandOver = true
+	return false
 }

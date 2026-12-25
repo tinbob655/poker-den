@@ -12,6 +12,7 @@ interface UseGameExports {
 
     startGame(players: number): void;
     makeTurn(turn: Turn): void;
+    nextHand(): void;
 }
 
 const defaultState: GameState = {
@@ -21,7 +22,10 @@ const defaultState: GameState = {
     smallBlindIndex: -1,
     deck: [],
     draw: [null, null, null, null, null],
+    currentBet: 0,
     handOver: false,
+    gameOver: false,
+    result: '',
 }
 
 export default function useGame(): UseGameExports {
@@ -31,7 +35,6 @@ export default function useGame(): UseGameExports {
     const [started, setStarted] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
-
     const socketRef = useRef<WebSocket | null>(null);
     const waiting = useRef(false);
 
@@ -89,5 +92,9 @@ export default function useGame(): UseGameExports {
         waiting.current = true;
     }
 
-    return {state, handDescription, started, loading, error, startGame, makeTurn};
+    function nextHand(): void {
+        send({type: 'NEXT'});
+    }
+
+    return {state, handDescription, started, loading, error, startGame, makeTurn, nextHand};
 }
