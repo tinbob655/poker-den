@@ -71,60 +71,53 @@ func score(state stubs.GameState, me int) float64 {
 }
 
 // sample runs one set of Monte Carlo selection -> expansion -> simulation -> backpropagation
-func sample(root *node, state stubs.GameState, me int) {
-	path := []*node{root}
-	current := root
+func sample(n *node, state stubs.GameState, me int) float64 {
+	var reward float64
 
-	//SELECTION & SIMULATION
-	for !state.HandOver {
+	if state.HandOver {
+		reward = score(state, me)
+	} else {
 		moves := options(&state)
-		mine := state.TurnIndex.Get() == me
-		var i int
-
-		if current == nil {
-			//SIMULATION: everyone plays according to the probability model
-			i = pick(moves)
-		} else {
-			//SELECTION: choose optimal child node
-			if current.children == nil {
-				current.mine = mine
-				current.children = make([]*node, len(moves))
-				current.probs = make([]float64, len(moves))
-				for j, o := range moves {
-					current.probs[j] = o.prob
-				}
-			}
-
-			if mine {
-				//our turn, can choose optimal node
-				i = current.selectChild()
-			} else {
-				//opponent turn, chance node
-				i = pick(moves)
-			}
-
-			child := current.children[i]
-			expanding := child == nil
-			if expanding {
-				//EXPANSION
-				child = &node{}
-				current.children[i] = child
-			}
-			path = append(path, child)
-			current = child
-			if expanding {
-				current = nil
+		if n.children == nil {
+			n.mine = state.TurnIndex.Get() == me
+			n.children = make([]*node, len(moves))
+			n.probs = make([]float64, len(moves))
+			for j, o := range moves {
+				n.probs[j] = o.prob
 			}
 		}
 
-		state = step(state, moves[i].turn, me)
+		// SELECTION
+		var i int
+		if n.mine {
+			i = n.selectChild()
+		} else {
+			i = pick(moves)
+		}
+		next := step(state, moves[i].turn, me)
+
+		if child := n.children[i]; child != nil {
+			reward = sample(child, next, me)
+		} else {
+			// EXPANSION, then SIMULATION from the new node
+			child = &node{}
+			n.children[i] = child
+			reward = rollout(next, me)
+			child.update(reward)
+		}
 	}
 
-	//BACKPROPAGATION walks backwards up the tree to work out the score
-	reward := score(state, me)
-	for i := len(path) - 1; i >= 0; i-- {
-		path[i].update(reward)
+	n.update(reward) // BACKPROPAGATION
+	return reward
+}
+
+// rollout plays the hand to the end using the opponent model, storing nothing
+func rollout(state stubs.GameState, me int) float64 {
+	if state.HandOver {
+		return score(state, me)
 	}
+	moves := options(&state)
+	return rollout(step(state, moves[pick(moves)].turn, me), me)
 }
 
 // chooses the best child node based on probability optimisation
