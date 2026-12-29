@@ -4,7 +4,9 @@ import (
 	"backend/stubs"
 	"math"
 	"math/rand"
+	"runtime"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -31,7 +33,7 @@ const (
 	exploration    = 2.0
 	minChildVisits = 30
 	minMaxVisits   = 200
-	defaultThink   = time.Second
+	defaultThink   = time.Second * 2
 )
 
 // Turn searches for as long as the think time allows and then returns optimal move
@@ -49,34 +51,106 @@ func (m *MonteCarloBot) Turn(information stubs.GameState) stubs.Turn {
 		think = defaultThink
 	}
 
-	//build a search tree and keep checking the time limit
+	//delegate work to separate worker goroutines
+	workerNum := runtime.NumCPU()
 	unseen := unseenCards(information.Players[me].Hand, information.Draw)
-	root := &node{}
-	for i, start := 0, time.Now(); i%64 != 0 || time.Since(start) < think; i++ {
-		sample(root, determine(information, unseen), me)
+	results := make(chan *node, workerNum)
+	wg := &sync.WaitGroup{}
+
+	for range workerNum {
+		wg.Go(func() {
+			worker(information, unseen, me, think, results)
+		})
 	}
 
-	//pick optimal child node
+	wg.Wait()
+	close(results)
+
+	//collect work from workers & merge it
+	roots := make([]*node, 0, workerNum)
+	for root := range results {
+		roots = append(roots, root)
+	}
+	merged := merge(roots, moves)
+
+	//select best move
 	best, bestValue := moves[0].turn, math.Inf(-1)
-	for i, child := range root.children {
+	for i, child := range merged.children {
 		if child != nil && child.value > bestValue {
 			best, bestValue = moves[i].turn, child.value
 		}
 	}
+
 	return best
 }
 
-func score(state stubs.GameState, me int) float64 {
-	return float64(state.Players[me].Bank)
+// worker does sample on its own tree
+func worker(
+	information stubs.GameState,
+	unseen stubs.Stack[stubs.Card],
+	me int,
+	think time.Duration,
+	res chan<- *node) {
+
+	root := &node{}
+	start := time.Now()
+	for i := 0; i%64 != 0 || time.Since(start) < think; i++ {
+		state := determine(information, unseen)
+		sample(root, state, me)
+	}
+	res <- root
+}
+
+// merge takes a series of trees and merges them
+func merge(roots []*node, moves []option) *node {
+	root := &node{
+		children: make([]*node, len(moves)),
+		probs:    make([]float64, len(moves)),
+	}
+
+	for i, move := range moves {
+		root.probs[i] = move.prob
+
+		child := &node{}
+
+		for _, r := range roots {
+			if r.children[i] == nil {
+				continue
+			}
+
+			c := r.children[i]
+
+			child.visits += c.visits
+			child.sum += c.sum
+			child.sumSq += c.sumSq
+		}
+
+		if child.visits > 0 {
+			child.value = child.sum / float64(child.visits)
+
+			if child.visits > 1 {
+				n := float64(child.visits)
+				child.variance = max(
+					(child.sumSq-n*child.value*child.value)/(n*(n-1)),
+					0,
+				)
+			}
+			root.children[i] = child
+		}
+	}
+	return root
 }
 
 // sample runs one set of Monte Carlo selection -> expansion -> simulation -> backpropagation
 func sample(n *node, state stubs.GameState, me int) float64 {
 	var reward float64
 
+	//if the hand is over, the reward is just the score of the current state
 	if state.HandOver {
 		reward = score(state, me)
 	} else {
+
+		//we have moves we can play. Create a series of child nodes
 		moves := options(&state)
 		if n.children == nil {
 			n.mine = state.TurnIndex.Get() == me
@@ -90,8 +164,12 @@ func sample(n *node, state stubs.GameState, me int) float64 {
 		// SELECTION
 		var i int
 		if n.mine {
+
+			//if it is our turn we can just choose the node with maximum reward
 			i = n.selectChild()
 		} else {
+
+			//we don't know what our opponent will do
 			i = pick(moves)
 		}
 		next := step(state, moves[i].turn, me)
@@ -109,6 +187,11 @@ func sample(n *node, state stubs.GameState, me int) float64 {
 
 	n.update(reward) // BACKPROPAGATION
 	return reward
+}
+
+// score takes a game state and evaluates how good it is for the bot
+func score(state stubs.GameState, me int) float64 {
+	return float64(state.Players[me].Bank)
 }
 
 // rollout plays the hand to the end using the opponent model, storing nothing
@@ -270,7 +353,7 @@ func options(s *stubs.GameState) []option {
 	return moves
 }
 
-// pick chooses a move following the model
+// pick simulates a chance node
 func pick(moves []option) int {
 	r := rand.Float64()
 	for i, o := range moves {
